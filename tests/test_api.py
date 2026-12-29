@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 
 import config as C
 from api import main, rag
+from search.store import Hit
 
 
 @pytest.fixture
@@ -98,3 +99,12 @@ def test_only_the_asked_table_row_reaches_the_model():
 def test_the_page_and_its_files_are_served(client):
     assert "backdrop.js" in client.get("/").text
     assert client.get("/static/backdrop.js").status_code == 200
+
+
+def test_a_short_answer_names_only_the_file_it_came_from():
+    def hit(name, text):
+        return Hit(1, name, name, "", "", name, text, [], [1], 0.7, 1.0)
+
+    cafe = hit("Cafeteria_Notice.txt", "Crème brûlée is served on Fridays. Price: £2 for visitors.")
+    travel = hit("Travel_Policy.pdf", "Grade and city tier: G1, Tier 2; Hotel (INR): 2200.")
+    assert rag.used_hits("How much is the crème brûlée for visitors?", "£2", [cafe, travel]) == [cafe]

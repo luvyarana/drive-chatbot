@@ -8,7 +8,7 @@ from embedding.embedder import call_ollama, embed_question
 from search.store import STOP, Hit, Store
 
 REFUSAL = "I couldn't find that in the documents."
-PROMPT_VERSION = 2  # raise it when the passages are written differently, so old saved answers are not used
+ANSWER_VERSION = 3  # raise it when answers or sources are made differently, so old saved answers are not used
 SYSTEM = f"""You answer questions about a company's documents. Use only the PASSAGES you are given.
 1. If the passages don't contain the answer, reply with exactly: {REFUSAL}
 2. Copy numbers, names and dates exactly. Never guess and never use outside knowledge.
@@ -21,12 +21,15 @@ def _words(text: str) -> set[str]:
     return {w for w in re.findall(r"\w+", text.lower()) if w not in STOP}
 
 
-def used_hits(answer: str, hits: list[Hit]) -> list[Hit]:
+def used_hits(question: str, answer: str, hits: list[Hit]) -> list[Hit]:
     """Keep only the passages that the answer was taken from, measured by shared words.
 
     A number counts three times: 'INR 6400' points to one file, 'policy' to many.
+    A very short answer such as '£2' says too little, so the words of the question count as well.
     """
     words = _words(answer)
+    if len(words) < 4:
+        words |= _words(question)
     weight = lambda found: sum(3 if any(ch.isdigit() for ch in w) else 1 for w in found)
     support = [weight(words & _words(h.title + " " + h.text)) for h in hits]
     return [h for h, s in zip(hits, support) if s and s >= 0.7 * max(support)]
@@ -44,7 +47,7 @@ def asked_rows(question: str, texts: list[str]) -> list[str]:
 
 def ask(store: Store, question: str, k: int | None = None, filters: dict | None = None) -> dict:
     k, filters = k or C.TOP_K, {n: v for n, v in (filters or {}).items() if v}
-    key = json.dumps([" ".join(question.lower().split()), k, filters, C.CHAT_MODEL, C.MIN_SIM, SYSTEM, PROMPT_VERSION], sort_keys=True)
+    key = json.dumps([" ".join(question.lower().split()), k, filters, C.CHAT_MODEL, C.MIN_SIM, SYSTEM, ANSWER_VERSION], sort_keys=True)
     key = hashlib.sha256(key.encode()).hexdigest()
     if cached := store.cached_answer(key):
         return {**cached, "cached": True}
@@ -55,7 +58,7 @@ def ask(store: Store, question: str, k: int | None = None, filters: dict | None 
     if best >= C.MIN_SIM:  # otherwise nothing fits, and the model is not asked at all
         text = _generate(question, hits)
         if "couldn't find that" not in text.lower():
-            used = used_hits(text, hits)
+            used = used_hits(question, text, hits)
             result["answer"] = text
             result["sources"] = list(dict.fromkeys(h.file_name for h in used))
             result["passages"] = [
