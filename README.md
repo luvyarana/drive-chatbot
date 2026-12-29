@@ -123,7 +123,7 @@ Errors: 409 no documents yet or a sync is already running, 422 a question that i
 ## 5. Tests and results
 
 ```bash
-python -m pytest             # 40 tests, no Google and no model needed
+python -m pytest             # 41 tests, no Google and no model needed
 python -m scripts.eval       # 23 questions with the real model, after a sync
 ```
 
