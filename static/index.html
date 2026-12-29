@@ -5,49 +5,137 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Drive Chatbot</title>
   <style>
-    body { font: 16px/1.5 system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #222; }
-    h1 { font-size: 1.4rem; margin-bottom: .2rem; }
-    button { padding: .45rem .9rem; cursor: pointer; }
-    #q { flex: 1; min-width: 0; padding: .5rem; font: inherit; }
-    form { display: flex; gap: .5rem; margin-top: 1rem; }
-    #log { border: 1px solid #ccc; border-radius: 6px; height: 50vh; overflow-y: auto; padding: .8rem; margin-top: 1rem; }
-    .you { font-weight: 600; margin-top: .8rem; }
-    .bot { white-space: pre-wrap; }
-    .meta { font-size: .85rem; color: #555; }
-    .err { color: #b00020; }
-    #sync { white-space: pre-wrap; }
+    :root {
+      color-scheme: dark;
+      --ground: #14110f; --panel: rgb(24 20 18 / .82); --raised: #2a2420; --line: #453c35;
+      --text: #f5eee7; --quiet: #bdb0a4; --accent: #f3b27a; --on-accent: #26170b; --bad: #ff9c8a;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; height: 100dvh; background: var(--ground); color: var(--text); font: 16px/1.55 system-ui, sans-serif; }
+    #backdrop { position: fixed; inset: 0; z-index: -1; }
+    button, input { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: default; opacity: .55; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    a { color: inherit; }
+
+    .app { display: grid; grid-template-columns: 300px minmax(0, 1fr); height: 100%; }
+    aside { background: var(--panel); border-right: 1px solid var(--line); padding: 1.5rem 1.25rem; overflow-y: auto; }
+    h1 { font-size: 1.25rem; line-height: 1.2; margin: 0 0 .25rem; }
+    h2 { font-size: .875rem; margin: 1.25rem 0 .25rem; color: var(--quiet); font-weight: 600; }
+    .quiet { color: var(--quiet); font-size: .875rem; }
+    .primary { background: var(--accent); color: var(--on-accent); border: 0; border-radius: 8px; padding: .6rem 1rem; font-weight: 600; }
+    #go { width: 100%; margin: 1rem 0 .75rem; }
+    #report { white-space: pre-wrap; overflow-wrap: anywhere; }
+    summary { cursor: pointer; }
+    ul { list-style: none; margin: 0; padding: 0; }
+    #files li { padding: .3rem 0; font-size: .9rem; overflow-wrap: anywhere; }
+    #files a { text-decoration-color: var(--line); text-underline-offset: 3px; }
+    #files .off { color: var(--quiet); }
+
+    main { display: flex; flex-direction: column; min-width: 0; height: 100%; }
+    #log { flex: 1; overflow-y: auto; padding: 2rem 1.5rem 1rem; }
+    #log > *, .ask > * { max-width: 720px; margin-inline: auto; }
+    .welcome { padding-top: 12vh; }
+    .welcome p { font-size: clamp(1.6rem, 3.2vw, 2.3rem); line-height: 1.2; margin: 0 0 1.5rem; text-wrap: balance; }
+    .starters { display: flex; flex-wrap: wrap; gap: .6rem; }
+    .starters button { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: .55rem .9rem; text-align: left; }
+    .starters button:hover { border-color: var(--accent); }
+    .you { width: fit-content; margin-right: max(0px, calc((100% - 720px) / 2)) !important; background: var(--raised); border-radius: 14px 14px 4px 14px; padding: .6rem 1rem; overflow-wrap: anywhere; }
+    .bot { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 1rem 1.15rem; margin-block: .75rem 1.75rem !important; }
+    .answer { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .sources { margin-top: .75rem; }
+    .err { color: var(--bad); }
+
+    .ask { padding: .75rem 1.5rem 1.25rem; }
+    form { display: flex; gap: .5rem; background: var(--raised); border: 1px solid var(--line); border-radius: 12px; padding: .4rem; }
+    form:focus-within { border-color: var(--accent); }
+    #q { flex: 1; min-width: 0; background: none; border: 0; outline: 0; padding: .5rem .75rem; }
+    #q::placeholder { color: var(--quiet); }
+    .old { display: flex; align-items: center; gap: .5rem; width: 100%; padding-top: .6rem; }
+    .old input { accent-color: var(--accent); }
+
+    @media (max-width: 760px) {
+      .app { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+      aside { border-right: 0; border-bottom: 1px solid var(--line); padding: 1rem 1.25rem; max-height: 38dvh; }
+      main { min-height: 0; }
+      #log { padding: 1.25rem 1rem .5rem; }
+      .welcome { padding-top: 1rem; }
+      .ask { padding: .5rem 1rem 1rem; }
+    }
   </style>
 </head>
 <body>
-  <h1>Drive Chatbot</h1>
-  <div class="meta" id="state">Loading...</div>
-  <p><button id="go">Sync Google Drive</button></p>
-  <div class="meta" id="sync"></div>
-  <div id="log" aria-live="polite"></div>
-  <form id="f">
-    <input id="q" maxlength="500" placeholder="Ask about your documents" aria-label="Question" required>
-    <button>Ask</button>
-  </form>
-  <label class="meta"><input type="checkbox" id="old"> Also search archived files</label>
+<div id="backdrop" aria-hidden="true"></div>
+<div class="app">
+  <aside>
+    <h1>Drive Chatbot</h1>
+    <div class="quiet" id="state">Loading...</div>
+    <button class="primary" id="go">Sync Google Drive</button>
+    <div class="quiet" id="sync" role="status"></div>
+    <details class="quiet" id="more" hidden><summary>Full sync report</summary><div id="report"></div></details>
+    <div id="files"></div>
+  </aside>
+  <main>
+    <div id="log" aria-live="polite">
+      <div class="welcome" id="welcome">
+        <p>Ask your Drive folder a question.</p>
+        <div class="starters">
+          <button>What is our refund policy?</button>
+          <button>How many earned leaves does an intern get?</button>
+          <button>What is the hotel limit for grade G7 in a Tier 2 city?</button>
+        </div>
+      </div>
+    </div>
+    <div class="ask">
+      <form id="f">
+        <input id="q" maxlength="500" placeholder="Ask about your documents" aria-label="Question" autocomplete="off" required>
+        <button class="primary" id="send">Ask</button>
+      </form>
+      <label class="old quiet"><input type="checkbox" id="old"> Also search archived files</label>
+    </div>
+  </main>
+</div>
 <script>
 const $ = id => document.getElementById(id);
 // answers and file names are untrusted text, so they are only ever set as textContent
-function add(cls, text) {
-  const d = document.createElement('div');
-  d.className = cls; d.textContent = text;
-  $('log').append(d); $('log').scrollTop = $('log').scrollHeight;
-  return d;
+function make(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  return e;
 }
+function add(e) { $('log').append(e); $('log').scrollTop = $('log').scrollHeight; return e; }
 async function call(url, options) {
   const r = await fetch(url, options);
   const j = await r.json();
   if (!r.ok) throw new Error(typeof j.detail === 'string' ? j.detail : 'The question is not valid');
   return j;
 }
+const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
 async function state() {
-  const h = await call('/health');
-  $('state').textContent = `${h.documents} documents, ${h.chunks} chunks, last sync: ` +
-    (h.last_sync ? new Date(h.last_sync).toLocaleString() : 'never');
+  const [h, docs] = await Promise.all([call('/health'), call('/documents')]);
+  $('state').textContent = h.last_sync
+    ? `${count(h.documents, 'document')}, last sync ${new Date(h.last_sync).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`
+    : 'Nothing synced yet';
+  const folders = new Map();
+  docs.forEach(d => folders.set(d.folder, [...(folders.get(d.folder) || []), d]));
+  $('files').replaceChildren(...[...folders].flatMap(([folder, list]) => {
+    const ul = make('ul');
+    list.forEach(d => {
+      const li = make('li', d.status === 'indexed' ? '' : 'off');
+      if (/^https:\/\//.test(d.link || '')) {
+        const a = make('a', '', d.file_name);
+        a.href = d.link; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        li.append(a);
+      } else li.append(d.file_name);
+      if (d.note) li.append(make('div', 'quiet', d.note));
+      ul.append(li);
+    });
+    return [make('h2', '', folder || 'Main folder'), ul];
+  }));
 }
 function describe(r) {
   const lines = ['added', 'updated', 'renamed', 'deleted'].filter(k => r[k].length).map(k => `${k}: ${r[k].join(', ')}`);
@@ -58,7 +146,8 @@ function describe(r) {
   return lines.join('\n');
 }
 $('go').onclick = async () => {
-  $('go').disabled = true; $('sync').className = 'meta'; $('sync').textContent = 'Syncing...';
+  $('go').disabled = true; $('go').textContent = 'Syncing...';
+  $('sync').className = 'quiet'; $('sync').textContent = ''; $('more').hidden = true;
   try {
     let job = await call('/sync-drive', { method: 'POST' });
     while (job.status === 'running') {
@@ -66,27 +155,38 @@ $('go').onclick = async () => {
       job = await call('/sync-drive/' + job.job_id);
     }
     if (job.status === 'failed') throw new Error(job.error);
-    $('sync').textContent = describe(job.report);
+    const r = job.report;
+    const changes = ['added', 'updated', 'renamed', 'deleted'].filter(k => r[k].length).map(k => `${r[k].length} ${k}`);
+    $('sync').textContent = changes.length ? `Done: ${changes.join(', ')}.` : 'Done: nothing has changed.';
+    $('report').textContent = describe(r); $('more').hidden = false;
     await state();
   } catch (e) { $('sync').className = 'err'; $('sync').textContent = e.message; }
-  $('go').disabled = false;
+  $('go').disabled = false; $('go').textContent = 'Sync Google Drive';
 };
-$('f').onsubmit = async e => {
-  e.preventDefault();
-  const query = $('q').value.trim();
-  if (!query) return;
-  $('q').value = ''; add('you', query);
-  const box = add('bot', 'Thinking...');
+async function ask(query) {
+  $('welcome').hidden = true;
+  $('q').value = ''; $('send').disabled = true;
+  add(make('div', 'you', query));
+  const box = make('div', 'bot'), answer = make('div', 'answer quiet', 'Reading the documents...');
+  box.append(answer); add(box);
   try {
     const r = await call('/ask', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ query, filters: { include_archived: $('old').checked } })
     });
-    box.textContent = r.answer;
-    if (r.sources.length) add('meta', 'Sources: ' + r.sources.join(', ') + (r.cached ? ' (from the cache)' : ''));
-  } catch (e) { box.className = 'err'; box.textContent = e.message; }
+    answer.className = 'answer'; answer.textContent = r.answer;
+    if (r.sources.length) box.append(make('div', 'sources quiet', 'Sources: ' + r.sources.join(', ') + (r.cached ? ' (from the cache)' : '')));
+  } catch (e) { answer.className = 'answer err'; answer.textContent = e.message; }
+  $('log').scrollTop = $('log').scrollHeight;
+  $('send').disabled = false; $('q').focus();
+}
+$('f').onsubmit = e => {
+  e.preventDefault();
+  const query = $('q').value.trim();
+  if (query && !$('send').disabled) ask(query);
 };
-state().catch(e => { $('state').textContent = e.message; });
+document.querySelectorAll('.starters button').forEach(b => b.onclick = () => ask(b.textContent));
+state().catch(e => { $('state').className = 'err'; $('state').textContent = e.message; });
 </script>
 </body>
 </html>
