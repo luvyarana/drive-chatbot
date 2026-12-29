@@ -127,9 +127,9 @@ python -m pytest             # 40 tests, no Google and no model needed
 python -m scripts.eval       # 23 questions with the real model, after a sync
 ```
 
-With `sample_data` read from the local folder, 23 of 23 answers and sources were right. 17 questions have an answer in the files, 6 must be refused. The lowest score of a question with an answer was 0.62, the highest of the others 0.58.
+With the files in a real Google Drive folder, on a Mac, 23 of 23 answers and sources were right. The first sync took 9.6 seconds, and a second one without changes took 5 seconds and made no new embeddings. The first run got 22 of 23, because the model read a neighbouring table row. That is why it now gets only the row that was asked for. 17 questions have an answer in the files, 6 must be refused. The lowest score of a question with an answer was 0.62, the highest of the others 0.58.
 
-After an edited refund policy and a deleted leave policy, the second sync made 1 new embedding instead of 24. The refund answer changed from 14 to 10 days, and the question about leaves was refused.
+In a run with `sample_data` from the local folder, after an edited refund policy and a deleted leave policy, the second sync made 1 new embedding instead of 24. The refund answer changed from 14 to 10 days, and the question about leaves was refused.
 
 The page's moving smoke is the "Flue" gradient from [getlayers.ai](https://www.getlayers.ai), drawn with plain WebGL2. The font is Unbounded, under the SIL Open Font License.
 
