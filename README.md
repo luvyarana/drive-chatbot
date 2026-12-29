@@ -129,7 +129,15 @@ python -m scripts.eval       # 23 questions with the real model, after a sync
 
 With the files in a real Google Drive folder, on a Mac, 23 of 23 answers and sources were right. The first sync took 9.6 seconds, and a second one without changes took 5 seconds and made no new embeddings. The first run got 22 of 23, because the model read a neighbouring table row. That is why it now gets only the row that was asked for. 17 questions have an answer in the files, 6 must be refused. The lowest score of a question with an answer was 0.62, the highest of the others 0.58.
 
-In a run with `sample_data` from the local folder, after an edited refund policy and a deleted leave policy, the second sync made 1 new embedding instead of 24. The refund answer changed from 14 to 10 days, and the question about leaves was refused.
+**After changes in Drive** (one file edited, one renamed, one deleted together with its Word copy), the sync took 5.7 seconds and made 1 new embedding:
+
+| Change | Question | Before | After |
+| --- | --- | --- | --- |
+| New version of `Refund_Policy.pdf` | What is our refund policy? | 14 days | 10 days |
+| `IT_Security_SOP.txt` renamed to `SOP-SEC-014.txt` | What should I do if I lose my laptop? | source has the old name | source has the new name |
+| `Leave_Policy` deleted | How many earned leaves does an intern get? | 6 | refused |
+
+The 23 questions expect the original files, so run them before you make these changes.
 
 The page's moving smoke is the "Flue" gradient from [getlayers.ai](https://www.getlayers.ai), drawn with plain WebGL2. The font is Unbounded, under the SIL Open Font License.
 
