@@ -2,7 +2,7 @@
 
 It reads PDFs, Google Docs, Word and text files from a Drive folder, and answers questions from them with the names of the files it used. Both models run on your own computer with Ollama, so no document text is sent to an AI service.
 
-![The page after a sync and three questions](docs/screenshot.png)
+![The page after a sync and three questions](docs/screenshot.jpg)
 
 More questions with real answers: [docs/SAMPLE_QUERIES.md](docs/SAMPLE_QUERIES.md)
 
