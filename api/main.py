@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 import config as C
@@ -31,6 +32,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Drive Chatbot", lifespan=lifespan)
+app.mount("/static", StaticFiles(directory=C.ROOT / "static"), name="static")
 
 
 @app.exception_handler(ModelError)
