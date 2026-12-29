@@ -8,6 +8,7 @@ from embedding.embedder import call_ollama, embed_question
 from search.store import STOP, Hit, Store
 
 REFUSAL = "I couldn't find that in the documents."
+PROMPT_VERSION = 2  # raise it when the passages are written differently, so old saved answers are not used
 SYSTEM = f"""You answer questions about a company's documents. Use only the PASSAGES you are given.
 1. If the passages don't contain the answer, reply with exactly: {REFUSAL}
 2. Copy numbers, names and dates exactly. Never guess and never use outside knowledge.
@@ -31,9 +32,19 @@ def used_hits(answer: str, hits: list[Hit]) -> list[Hit]:
     return [h for h, s in zip(hits, support) if s and s >= 0.7 * max(support)]
 
 
+def asked_rows(question: str, texts: list[str]) -> list[str]:
+    """Keep only the table rows with every code and number of the question. A small model mixes up neighbouring rows."""
+    codes = {w for w in re.findall(r"\w+", question.lower()) if any(ch.isdigit() for ch in w)}
+    is_row = lambda line: "; " in line and ": " in line  # how extract.py writes a row: "name: value; name: value"
+    fits = lambda line: codes <= set(re.findall(r"\w+", line.lower()))
+    if not codes or not any(is_row(line) and fits(line) for t in texts for line in t.splitlines()):
+        return texts
+    return ["\n".join(line for line in t.splitlines() if not is_row(line) or fits(line)) for t in texts]
+
+
 def ask(store: Store, question: str, k: int | None = None, filters: dict | None = None) -> dict:
     k, filters = k or C.TOP_K, {n: v for n, v in (filters or {}).items() if v}
-    key = json.dumps([" ".join(question.lower().split()), k, filters, C.CHAT_MODEL, C.MIN_SIM, SYSTEM], sort_keys=True)
+    key = json.dumps([" ".join(question.lower().split()), k, filters, C.CHAT_MODEL, C.MIN_SIM, SYSTEM, PROMPT_VERSION], sort_keys=True)
     key = hashlib.sha256(key.encode()).hexdigest()
     if cached := store.cached_answer(key):
         return {**cached, "cached": True}
@@ -59,7 +70,8 @@ def ask(store: Store, question: str, k: int | None = None, filters: dict | None 
 
 
 def _generate(question: str, hits: list[Hit]) -> str:
-    passages = "\n\n".join(f"[{n}] {h.title}\n{h.text}" for n, h in enumerate(hits, start=1))
+    texts = asked_rows(question, [h.text for h in hits])
+    passages = "\n\n".join(f"[{n}] {h.title}\n{t}" for n, (h, t) in enumerate(zip(hits, texts), start=1))
     body = {
         "model": C.CHAT_MODEL,
         "stream": False,

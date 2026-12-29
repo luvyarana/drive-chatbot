@@ -35,7 +35,7 @@ Real answers of `llama3.2:3b`, written by `python -m scripts.eval --samples`.
 ```json
 {"query": "What is the hotel limit for grade G7 in a Tier 2 city?"}
 {
-  "answer": "Grade and city tier: G7, Tier 2; Hotel (INR): 6400.",
+  "answer": "The hotel limit for grade G7 in a Tier 2 city is INR 6400.",
   "sources": [
     "Travel_Expense_Policy.pdf"
   ]
