@@ -1,0 +1,8 @@
+fastapi==0.168.4
+uvicorn[standard]==0.58.0
+httpx==0.29.0
+numpy==2.5.5
+pymupdf==1.28.2
+faiss-cpu==1.16.1
+google-auth[requests]==2.63.7
+pytest==9.2.0
