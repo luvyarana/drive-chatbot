@@ -62,7 +62,7 @@ Open http://127.0.0.1:8000, or http://127.0.0.1:8000/docs for the API page.
 
 **Without Google:** set `CONNECTOR=local` in `.env`. It then reads the folder `sample_data`.
 
-**With Docker:** `docker compose up --build`. Ollama still runs on the computer itself.
+**With Docker:** `docker compose up --build`. Ollama still runs on the computer itself. The image has not been built and tested yet.
 
 ## 3. API
 
