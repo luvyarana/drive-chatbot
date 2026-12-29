@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Drive Chatbot</title>
+  <style>
+    body { font: 16px/1.5 system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+    h1 { font-size: 1.4rem; margin-bottom: .2rem; }
+    button { padding: .45rem .9rem; cursor: pointer; }
+    #q { flex: 1; min-width: 0; padding: .5rem; font: inherit; }
+    form { display: flex; gap: .5rem; margin-top: 1rem; }
+    #log { border: 1px solid #ccc; border-radius: 6px; height: 50vh; overflow-y: auto; padding: .8rem; margin-top: 1rem; }
+    .you { font-weight: 600; margin-top: .8rem; }
+    .bot { white-space: pre-wrap; }
+    .meta { font-size: .85rem; color: #555; }
+    .err { color: #b00020; }
+    #sync { white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>Drive Chatbot</h1>
+  <div class="meta" id="state">Loading...</div>
+  <p><button id="go">Sync Google Drive</button></p>
+  <div class="meta" id="sync"></div>
+  <div id="log" aria-live="polite"></div>
+  <form id="f">
+    <input id="q" maxlength="500" placeholder="Ask about your documents" aria-label="Question" required>
+    <button>Ask</button>
+  </form>
+  <label class="meta"><input type="checkbox" id="old"> Also search archived files</label>
+<script>
+const $ = id => document.getElementById(id);
+// answers and file names are untrusted text, so they are only ever set as textContent
+function add(cls, text) {
+  const d = document.createElement('div');
+  d.className = cls; d.textContent = text;
+  $('log').append(d); $('log').scrollTop = $('log').scrollHeight;
+  return d;
+}
+async function call(url, options) {
+  const r = await fetch(url, options);
+  const j = await r.json();
+  if (!r.ok) throw new Error(typeof j.detail === 'string' ? j.detail : 'The question is not valid');
+  return j;
+}
+async function state() {
+  const h = await call('/health');
+  $('state').textContent = `${h.documents} documents, ${h.chunks} chunks, last sync: ` +
+    (h.last_sync ? new Date(h.last_sync).toLocaleString() : 'never');
+}
+function describe(r) {
+  const lines = ['added', 'updated', 'renamed', 'deleted'].filter(k => r[k].length).map(k => `${k}: ${r[k].join(', ')}`);
+  lines.push(`unchanged: ${r.unchanged}`, `new embeddings: ${r.new_embeddings}`);
+  r.duplicates.forEach(d => lines.push(`copy: ${d.file} has the same text as ${d.same_as}`));
+  r.skipped.forEach(s => lines.push(`skipped: ${s.file} (${s.reason})`));
+  r.warnings.forEach(w => lines.push(`warning: ${w}`));
+  return lines.join('\n');
+}
+$('go').onclick = async () => {
+  $('go').disabled = true; $('sync').className = 'meta'; $('sync').textContent = 'Syncing...';
+  try {
+    let job = await call('/sync-drive', { method: 'POST' });
+    while (job.status === 'running') {
+      await new Promise(done => setTimeout(done, 1000));
+      job = await call('/sync-drive/' + job.job_id);
+    }
+    if (job.status === 'failed') throw new Error(job.error);
+    $('sync').textContent = describe(job.report);
+    await state();
+  } catch (e) { $('sync').className = 'err'; $('sync').textContent = e.message; }
+  $('go').disabled = false;
+};
+$('f').onsubmit = async e => {
+  e.preventDefault();
+  const query = $('q').value.trim();
+  if (!query) return;
+  $('q').value = ''; add('you', query);
+  const box = add('bot', 'Thinking...');
+  try {
+    const r = await call('/ask', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query, filters: { include_archived: $('old').checked } })
+    });
+    box.textContent = r.answer;
+    if (r.sources.length) add('meta', 'Sources: ' + r.sources.join(', ') + (r.cached ? ' (from the cache)' : ''));
+  } catch (e) { box.className = 'err'; box.textContent = e.message; }
+};
+state().catch(e => { $('state').textContent = e.message; });
+</script>
+</body>
+</html>
