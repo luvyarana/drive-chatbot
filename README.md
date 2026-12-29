@@ -102,6 +102,7 @@ Errors: 409 no documents yet or a sync is already running, 422 a question that i
 - **Two searches together.** Vectors find the meaning, BM25 finds exact words such as `G7` or `SOP-SEC-014`. The two rankings are joined with reciprocal rank fusion.
 - **It refuses when nothing fits.** If the best similarity is below 0.60, the model is not asked.
 - **Sources are checked.** Only files that share the facts of the answer are named, not everything that was found.
+- **Only the right table row.** If a question names a code or number, like `G7` and `Tier 2`, the model gets only the rows that contain all of them. Small models mix up neighbouring rows.
 - **Two caches.** Vectors are kept by text. Answers are kept until a document changes.
 - **FAISS, not OpenSearch.** It needs no server and is exact and fast for one folder of documents.
 
@@ -122,13 +123,15 @@ Errors: 409 no documents yet or a sync is already running, 422 a question that i
 ## 5. Tests and results
 
 ```bash
-python -m pytest             # 38 tests, no Google and no model needed
+python -m pytest             # 40 tests, no Google and no model needed
 python -m scripts.eval       # 23 questions with the real model, after a sync
 ```
 
 With `sample_data` read from the local folder, 23 of 23 answers and sources were right. 17 questions have an answer in the files, 6 must be refused. The lowest score of a question with an answer was 0.62, the highest of the others 0.58.
 
 After an edited refund policy and a deleted leave policy, the second sync made 1 new embedding instead of 24. The refund answer changed from 14 to 10 days, and the question about leaves was refused.
+
+The page's moving smoke is the "Flue" gradient from [getlayers.ai](https://www.getlayers.ai), drawn with plain WebGL2. The font is Unbounded, under the SIL Open Font License.
 
 ## 6. Known limitations
 
