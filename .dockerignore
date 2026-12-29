@@ -1,0 +1,6 @@
+.git
+.venv
+data
+tessdata
+.env
+*service-account*.json
