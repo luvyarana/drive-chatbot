@@ -86,3 +86,15 @@ def test_documents_show_why_a_file_is_missing(client):
     docs = {d["file_name"]: d for d in client.get("/documents").json()}
     assert docs["Corrupt_Report.pdf"]["note"] == "the PDF is damaged"
     assert "Leadership_Compensation.txt" not in docs
+
+
+def test_only_the_asked_table_row_reaches_the_model():
+    row = "Grade and city tier: G7, Tier {}; Hotel (INR): {}."
+    texts = ["\n".join(["Limits:", row.format(1, 6650), row.format(2, 6400), row.format(3, 6150)]), "Keep every receipt."]
+    assert rag.asked_rows("Hotel limit for G7 in a Tier 2 city?", texts) == ["Limits:\n" + row.format(2, 6400), "Keep every receipt."]
+    assert rag.asked_rows("Hotel limit for G99?", texts) == texts  # no row fits, so nothing is removed
+
+
+def test_the_page_and_its_files_are_served(client):
+    assert "backdrop.js" in client.get("/").text
+    assert client.get("/static/backdrop.js").status_code == 200
